@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Web Page Content Extractor</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #151925;
+      --text: #e7eaf3;
+      --muted: #a6adbb;
+      --accent: #7aa2f7;
+      --accent-2: #2ac3de;
+      --border: #2a3040;
+      --shadow: rgba(0,0,0,.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text);
+      background: radial-gradient(1200px 600px at 10% -10%, #182032 0%, #0f1115 55%) no-repeat, var(--bg);
+    }
+    header { padding: 28px 20px 8px; text-align: center; }
+    header h1 { margin: 0 0 6px; font-weight: 700; }
+    .subtitle { margin: 0; color: var(--muted); }
+    main { max-width: 1100px; margin: 16px auto 56px; padding: 0 16px; display: grid; gap: 16px; }
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.0));
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 10px 24px var(--shadow);
+      padding: 16px;
+    }
+    .row { display: flex; gap: 10px; align-items: center; }
+    .spacer { flex: 1; }
+    label { display: block; margin: 6px 0; color: var(--muted); }
+    input[type="url"], input[type="text"] {
+      flex: 1;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f131d;
+      color: var(--text);
+      outline: none;
+    }
+    input[type="url"]:focus, input[type="text"]:focus { border-color: var(--accent); }
+    button {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: linear-gradient(180deg, var(--accent), var(--accent-2));
+      color: #0a0e16;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.ghost {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    .checkbox { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+    .hint { color: var(--muted); margin-left: 8px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    td:last-child { text-align: right; }
+    .remove {
+      background: transparent; border: 1px solid var(--border);
+      color: #ff6b6b; padding: 6px 10px; border-radius: 8px;
+    }
+    .results-header { display: flex; align-items: center; justify-content: space-between; }
+    #status { min-height: 22px; color: var(--muted); margin: 8px 0 12px; }
+    .code {
+      background: #0b0e14;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      overflow: auto;
+      max-height: 420px;
+    }
+    #preview { display: grid; gap: 10px; margin-top: 12px; }
+    .preview-item { border: 1px dashed var(--border); padding: 10px; border-radius: 10px; }
+    .preview-item h4 { margin: 0 0 8px; }
+    footer { text-align: center; padding: 10px 16px 40px; color: var(--muted); }
+    .file-btn { cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Web Page Content Extractor</h1>
+    <p class="subtitle">Paste a URL → choose CSS selectors → extract</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <form id="extract-form">
+        <label for="url">Page URL</label>
+        <div class="row">
+          <input id="url" type="url" placeholder="https://example.com/article" required />
+          <button id="extract-btn" type="submit">Extract</button>
+        </div>
+
+        <div class="row options">
+          <label class="checkbox">
+            <input id="use-proxy" type="checkbox" checked />
+            <span>Use CORS proxy (AllOrigins)</span>
+          </label>
+        </div>
+
+        <h3>Fields to extract</h3>
+        <div class="table-wrap">
+          <table id="fields-table" aria-label="Extraction fields">
+            <thead>
+              <tr>
+                <th style="width: 16rem;">Field name</th>
+                <th>CSS selector</th>
+                <th style="width: 10rem;">Attribute / text</th>
+                <th style="width: 3rem;"></th>
+              </tr>
+            </thead>
+            <tbody id="fields-body"></tbody>
+          </table>
+        </div>
+
+        <div class="row">
+          <button id="add-field" type="button" class="ghost">+ Add field</button>
+          <div class="spacer"></div>
+          <button id="export-config" type="button" class="ghost">Export config</button>
+          <label for="import-file" class="file-btn ghost">Import config</label>
+          <input id="import-file" type="file" accept="application/json" hidden />
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="results-header">
+        <h3>Results</h3>
+        <div>
+          <button id="copy-json" class="ghost">Copy JSON</button>
+          <button id="download-json" class="ghost">Download JSON</button>
+        </div>
+      </div>
+      <div id="status" role="status" aria-live="polite"></div>
+      <pre id="json-out" class="code"></pre>
+      <div id="preview"></div>
+    </section>
+  </main>
+
+  <footer>
+    <small>⚠️ Respect robots.txt and site Terms. For production, host your own proxy.</small>
+  </footer>
+
+  <script>
+    const DEFAULT_FIELDS = [
+      { name: "title",  css: "h1, .post-title, .article-title", attr: "text" },
+      { name: "author", css: "a[rel='author'], .byline a, .author", attr: "text" },
+      { name: "date",   css: "time[datetime], meta[property='article:published_time']", attr: "datetime|content|text" },
+      { name: "body",   css: "article, .post-content, .article-content", attr: "text" }
+    ];
+    const PROXY = (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+    const $ = (s,r=document)=>r.querySelector(s);
+    const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+    const fieldsBody=$("#fields-body"), urlInput=$("#url"),useProxy=$("#use-proxy"),statusEl=$("#status"),jsonOut=$("#json-out"),preview=$("#preview");
+
+    function addFieldRow({name="",css="",attr="text"}={}) {
+      const tr=document.createElement("tr");
+      tr.innerHTML=`<td><input type="text" class="f-name" value="${escapeHtml(name)}"/></td>
+        <td><input type="text" class="f-css" value="${escapeHtml(css)}"/></td>
+        <td><input type="text" class="f-attr" value="${escapeHtml(attr)}"/></td>
+        <td><button type="button" class="remove">×</button></td>`;
+      tr.querySelector(".remove").onclick=()=>tr.remove();
+      fieldsBody.appendChild(tr);
+    }
+    function getConfigFromTable(){const cfg={};for(const r of $$("#fields-body tr")){const n=$(".f-name",r).value.trim(),c=$(".f-css",r).value.trim(),a=$(".f-attr",r).value.trim()||"text";if(n&&c)cfg[n]={css:c,attr:a};}return cfg;}
+    function setTableFromConfig(cfg){fieldsBody.innerHTML="";for(const [n,s] of Object.entries(cfg))addFieldRow({name:n,...s});if(!fieldsBody.children.length)DEFAULT_FIELDS.forEach(addFieldRow);}
+    async function fetchHTML(url){const target=useProxy.checked?PROXY(url):url;const res=await fetch(target);if(!res.ok)throw new Error("HTTP "+res.status);return await res.text();}
+    function parseHTML(h){return new DOMParser().parseFromString(h,"text/html");}
+    function getAttr(el,a){if(!el)return null;for(const x of a.split("|")){if(x==="text")return el.textContent.trim();if(x==="html")return el.innerHTML.trim();const v=el.getAttribute(x);if(v)return v.trim();}return null;}
+    function resolveUrl(b,u){try{return new URL(u,b).toString()}catch{return u}}
+    function extractFromDoc(doc,cfg,base){const out={url:base,ts:Date.now()};for(const [f,s] of Object.entries(cfg)){const n=doc.querySelector(s.css);let v=getAttr(n,s.attr);if(v&&/(_url|Url|URL)$/.test(f))v=resolveUrl(base,v);out[f]=v??null;}return out;}
+    function setStatus(m){statusEl.textContent=m||"";}
+    function showJSON(o){jsonOut.textContent=JSON.stringify(o,null,2);}
+    function showPreview(o){preview.innerHTML="";for(const[k,v]of Object.entries(o)){if(["url","ts"].includes(k))continue;const d=document.createElement("div");d.className="preview-item";d.innerHTML=`<h4>${escapeHtml(k)}</h4>`+(v==null?"<em>null</em>":isLikelyUrl(v)?`<a href="${v}" target="_blank">${escapeHtml(v)}</a>`:`<div>${escapeHtml(String(v)).slice(0,1200)}</div>`);preview.appendChild(d);}}
+    function isLikelyUrl(s){return /^https?:\/\//i.test(String(s));}
+    function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[m]));}
+
+    $("#add-field").onclick=()=>addFieldRow();
+    $("#export-config").onclick=()=>{const cfg=getConfigFromTable();const blob=new Blob([JSON.stringify(cfg,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="extract_config.json";a.click();};
+    $("#import-file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());setTableFromConfig(j);setStatus("Config imported.");}catch{setStatus("Invalid JSON.");}};
+    $("#copy-json").onclick=async()=>{if(!jsonOut.textContent)return;await navigator.clipboard.writeText(jsonOut.textContent);setStatus("Copied JSON.");};
+    $("#download-json").onclick=()=>{if(!jsonOut.textContent)return;const b=new Blob([jsonOut.textContent],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="result.json";a.click();};
+    $("#extract-form").onsubmit=async e=>{e.preventDefault();const url=urlInput.value.trim();if(!url)return;const cfg=getConfigFromTable();setStatus("Fetching…");$("#extract-btn").disabled=true;try{const html=await fetchHTML(url);const doc=parseHTML(html);const res=extractFromDoc(doc,cfg,url);showJSON(res);showPreview(res);setStatus("Done.");}catch(err){showJSON({url,error:String(err)});setStatus("Error: "+err);}finally{$("#extract-btn").disabled=false;}};
+    setTableFromConfig(Object.fromEntries(DEFAULT_FIELDS.map(f=>[f.name,{css:f.css,attr:f.attr}])));
+
+  </script>
+</body>
+</html>
